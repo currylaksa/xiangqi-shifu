@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Side } from "../api/types";
 
 export interface MoveEntry {
@@ -20,12 +21,23 @@ interface MoveListProps {
 }
 
 export function MoveList({ moves, currentPly, onSelect }: MoveListProps) {
+  const currentRow = useRef<HTMLDivElement | null>(null);
+
+  // Keep the move being viewed in sight — after a new move that means the
+  // newest row, so a long game never needs scrolling to see where you are.
+  // `nearest` scrolls only when the row is actually out of view, so it does
+  // not yank the list around while the current row is already visible.
+  useEffect(() => {
+    currentRow.current?.scrollIntoView({ block: "nearest" });
+  }, [currentPly, moves.length]);
+
   return (
     <div className="movelist">
       {moves.length === 0 && <div className="movelist__empty">还没有走子</div>}
       {moves.map((m) => (
         <div
           key={m.ply}
+          ref={currentPly === m.ply ? currentRow : undefined}
           onClick={() => onSelect(m.ply)}
           title="点击查看这一步的局面和讲解"
           className={[
