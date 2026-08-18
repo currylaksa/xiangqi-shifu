@@ -8,6 +8,10 @@ in the analysis itself).
 
 ![screenshot](docs/screenshot.png)
 
+*Reviewing an earlier move: click any row in the move list to re-read its 讲解.*
+
+![reviewing a past move](docs/screenshot-review.png)
+
 ## How it works
 
 - **Engine**: a local Pikafish process (UCI protocol) evaluates the position
@@ -29,14 +33,24 @@ in the analysis itself).
 - **Board**: click a piece, then click a destination. After each move you get
   an eval bar, an eval graph, a color-coded move list, and — when your move
   wasn't the engine's top choice — a blue arrow showing the better move.
+- **Coordinates on the board**: the outer edges are labelled with the `a`–`i` /
+  `0`–`9` coordinates the 讲解 text cites, and each side's own edge carries its
+  记谱法 file numbers (红 一…九 along red's edge, 黑 １…９ along black's), so a
+  reference like 「威胁 h9」 or 「炮二平五」 can be located at a glance. Both
+  follow 翻转棋盘.
 - Either side can be set to "引擎" (engine) instead of "我来走" (you), so you
   can play against Pikafish, have it play both sides, or drive both sides
   yourself while still getting review on every move.
-- **悔棋 / 重做**: undo and redo moves at any time. Click any (dimmed = not
-  currently applied) row in the move list to jump straight to that point in
-  the game. Once you've undone a move, "★ 试最佳走法" plays the engine's
-  suggested best move instead, so you can immediately compare the outcome —
-  playing any new move after undoing simply discards the old continuation.
+- **悔棋 / 重做**: 悔棋 steps back to *your own* turn — in a game against the
+  engine that means two plies, past the engine's reply — and pauses the engine
+  so it can't immediately replay the move you just took back. It resumes when
+  you play a move or press "★ 试最佳走法", which plays the engine's own best
+  move for the side to move so you can compare it against what you did. Playing
+  a new move after 悔棋 discards the old continuation.
+- **Browsing history is read-only**: click any row in the move list (dimmed =
+  currently undone) to review that position and its 讲解. This is a purely
+  client-side view — the live game is untouched, so the engine can never
+  interrupt you mid-read.
 
 ## Project layout
 

@@ -1,36 +1,159 @@
-* {
-  box-sizing: border-box;
+:root {
+  --bg: #faf7f2;
+  --card: #fffdf8;
+  --ink: #2b2b2b;
+  --muted: #7a7a7a;
+  --line: #e3ddd1;
+  --accent: #2f6fed;
+  --red: #b3261e;
+  --board: #e8d3a3;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--ink);
 }
+
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background: #faf7f0;
-  color: #222;
+  background: var(--bg);
 }
 
-button {
-  font-family: inherit;
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.app__title { font-size: 22px; margin: 0 0 2px; }
+.app__subtitle { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+.layout {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.layout__board { display: flex; gap: 14px; align-items: flex-start; }
+.layout__side { display: flex; flex-direction: column; gap: 14px; width: 296px; }
+.layout__wide { display: flex; gap: 22px; margin-top: 20px; align-items: flex-start; flex-wrap: wrap; }
+.layout__concept { flex: 1.7 1 380px; }
+.layout__candidates { flex: 1 1 320px; }
+
+/* ---------- cards ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.card__title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- banners ---------- */
+.banner { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+.banner--error { background: #fdecea; border: 1px solid #f5c6cb; }
+.banner--warn { background: #fff4e5; border: 1px solid #ffd591; }
+
+/* ---------- buttons ---------- */
+.btn {
+  font: inherit;
   font-size: 13px;
   padding: 6px 12px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  background: white;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
 }
+.btn:hover:not(:disabled) { background: #f4f0e8; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn--primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+.btn--primary:hover:not(:disabled) { background: #2a63d4; }
 
-button:hover:not(:disabled) {
-  background: #f0f0f0;
-}
+.btn-row { display: flex; gap: 8px; }
+.btn-row > .btn { flex: 1; }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-select {
-  font-family: inherit;
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  border: 1px solid #ccc;
 }
+.control-row select { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); }
+
+/* ---------- status ---------- */
+.status { font-size: 13px; line-height: 1.6; }
+.status__result { font-weight: 700; color: var(--red); }
+.status__note { color: #555; margin-top: 2px; }
+.status__browsing { color: var(--accent); margin-top: 4px; }
+.status__link { text-decoration: underline; cursor: pointer; }
+.status__paused { color: #b06f00; margin-top: 4px; }
+
+/* ---------- move list ---------- */
+.movelist { max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.movelist__empty { padding: 14px; color: var(--muted); font-size: 13px; }
+.movelist__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0ece3;
+  font-size: 13px;
+}
+.movelist__row:last-child { border-bottom: none; }
+.movelist__row:hover { background: #f7f4ed; }
+.movelist__row--current { background: #eef4ff; }
+.movelist__row--undone { opacity: 0.4; }
+.movelist__ply { color: var(--muted); width: 24px; flex: none; }
+.movelist__side { width: 18px; flex: none; font-weight: 600; }
+.movelist__side--w { color: var(--red); }
+.movelist__side--b { color: #1a1a1a; }
+.movelist__cn { flex: 1; font-size: 14px; letter-spacing: 0.5px; }
+.movelist__uci { color: #aaa; font-family: ui-monospace, monospace; font-size: 11px; }
+.badge {
+  color: #fff;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  min-width: 42px;
+  text-align: center;
+  flex: none;
+}
+
+/* ---------- candidates ---------- */
+.cand { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
+.cand:last-child { margin-bottom: 0; }
+.cand--best { border-color: #3aa15c; background: #f4fbf6; }
+.cand--played { border-color: var(--accent); background: #f2f6ff; }
+.cand__head { display: flex; align-items: center; gap: 8px; }
+.cand__rank {
+  width: 20px; height: 20px; border-radius: 50%; flex: none;
+  background: #ece7dc; color: #555;
+  font-size: 11px; display: flex; align-items: center; justify-content: center;
+}
+.cand--best .cand__rank { background: #3aa15c; color: #fff; }
+.cand__move { font-size: 15px; font-weight: 600; letter-spacing: 0.5px; }
+.cand__uci { color: #aaa; font-family: ui-monospace, monospace; font-size: 11px; }
+.cand__score { margin-left: auto; font-family: ui-monospace, monospace; font-size: 12px; color: #444; }
+.cand__tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: #fff; }
+.cand__pv { margin-top: 5px; font-size: 12px; color: #666; line-height: 1.6; }
+.cand__pv-label { color: #aaa; margin-right: 4px; }
+
+/* ---------- concept panel ---------- */
+.concept__text { margin: 0; font-size: 14px; line-height: 1.8; }
+.concept__block { margin-top: 10px; padding: 9px 11px; border-radius: 7px; font-size: 13px; line-height: 1.7; }
+.concept__block--better { background: #fff6e8; border: 1px solid #ffdfae; }
+.concept__block--merit { background: #f2faf4; border: 1px solid #cbe8d5; }
+.concept__block--opening { background: #f5f2fb; border: 1px solid #ddd5f0; }
+.concept__block-title { font-weight: 600; margin-bottom: 3px; }
+.concept__placeholder { color: var(--muted); font-size: 13px; }
+.tag-opening { color: var(--muted); font-size: 12px; font-weight: 400; }
+.tag-left-book { background: #fff0e0; color: #a5601a; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 400; }

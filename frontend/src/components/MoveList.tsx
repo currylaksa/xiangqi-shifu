@@ -1,11 +1,14 @@
+import type { Side } from "../api/types";
+
 export interface MoveEntry {
   ply: number;
-  side: "w" | "b";
+  side: Side;
   moveUci: string;
+  moveChinese: string | null;
   label: string;
   color: string;
   cpLoss: number;
-  /** Whether this move is currently applied to the live board (vs. undone / not-yet-redone). */
+  /** Whether this move is currently applied to the live board (vs. undone). */
   applied: boolean;
 }
 
@@ -18,43 +21,28 @@ interface MoveListProps {
 
 export function MoveList({ moves, currentPly, onSelect }: MoveListProps) {
   return (
-    <div style={{ maxHeight: 420, overflowY: "auto", border: "1px solid #ddd", borderRadius: 6 }}>
-      {moves.length === 0 && <div style={{ padding: 12, color: "#999", fontSize: 13 }}>还没有走子</div>}
+    <div className="movelist">
+      {moves.length === 0 && <div className="movelist__empty">还没有走子</div>}
       {moves.map((m) => (
         <div
           key={m.ply}
           onClick={() => onSelect(m.ply)}
           title="点击查看这一步的局面和讲解"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "6px 10px",
-            cursor: "pointer",
-            background: currentPly === m.ply ? "#eef4ff" : "transparent",
-            borderBottom: "1px solid #eee",
-            fontSize: 13,
-            opacity: m.applied ? 1 : 0.45,
-          }}
+          className={[
+            "movelist__row",
+            currentPly === m.ply ? "movelist__row--current" : "",
+            m.applied ? "" : "movelist__row--undone",
+          ].filter(Boolean).join(" ")}
         >
-          <span style={{ color: "#888", width: 26 }}>{m.ply}.</span>
-          <span style={{ width: 20 }}>{m.side === "w" ? "红" : "黑"}</span>
-          <span style={{ fontFamily: "monospace", flex: 1 }}>
-            {m.moveUci.slice(0, 2)}→{m.moveUci.slice(2)}
+          <span className="movelist__ply">{m.ply}.</span>
+          <span className={`movelist__side movelist__side--${m.side}`}>
+            {m.side === "w" ? "红" : "黑"}
           </span>
-          <span
-            style={{
-              background: m.color,
-              color: "white",
-              borderRadius: 4,
-              padding: "1px 6px",
-              fontSize: 12,
-              minWidth: 44,
-              textAlign: "center",
-            }}
-          >
-            {m.label}
+          <span className="movelist__cn">
+            {m.moveChinese ?? m.moveUci}{" "}
+            <span className="movelist__uci">{m.moveUci}</span>
           </span>
+          <span className="badge" style={{ background: m.color }}>{m.label}</span>
         </div>
       ))}
     </div>

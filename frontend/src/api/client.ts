@@ -30,13 +30,14 @@ export const api = {
   engineMove(): Promise<MoveResultResponse> {
     return request("/game/engine_move", { method: "POST" });
   },
-  undo(): Promise<PositionResponse> {
-    return request("/game/undo", { method: "POST" });
+  /** 悔棋. `plies` lets an engine game step back past the engine's reply. */
+  undo(plies = 1): Promise<PositionResponse> {
+    return request("/game/undo", { method: "POST", body: JSON.stringify({ plies }) });
   },
-  redo(): Promise<PositionResponse> {
-    return request("/game/redo", { method: "POST" });
+  redo(plies = 1): Promise<PositionResponse> {
+    return request("/game/redo", { method: "POST", body: JSON.stringify({ plies }) });
   },
-  goto(ply: number): Promise<PositionResponse> {
-    return request("/game/goto", { method: "POST", body: JSON.stringify({ ply }) });
-  },
+  // NOTE: /game/goto is deliberately not exposed. It mutates the live backend
+  // game, which lets the engine's auto-move fire from the browsed position.
+  // History browsing is done client-side from cached move results.
 };
