@@ -1,4 +1,4 @@
-# Xiangqi Move Coach — API contract
+# 象棋师父 · Xiangqi Shifu — API contract
 
 Base URL: `http://localhost:8000/api`
 

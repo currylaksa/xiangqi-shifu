@@ -37,7 +37,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="app__header">
-        <h1 className="app__title">象棋教练 · Xiangqi Move Coach</h1>
+        <h1 className="app__title">象棋师父 · Xiangqi Shifu</h1>
         <p className="app__subtitle">走一步棋，引擎会告诉你这步棋好不好、以及更好的选择。</p>
       </header>
 
