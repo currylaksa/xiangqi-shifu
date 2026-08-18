@@ -6,7 +6,14 @@ from fastapi import APIRouter, HTTPException
 
 from ..engine.ucci import EngineNotAvailable, UCCIEngine
 from ..game import GameSession, IllegalMoveError
-from .schemas import GotoRequest, MoveRequest, MoveResultResponse, NewGameRequest, PositionResponse
+from .schemas import (
+    GotoRequest,
+    MoveRequest,
+    MoveResultResponse,
+    NewGameRequest,
+    PositionResponse,
+    StepRequest,
+)
 
 router = APIRouter()
 
@@ -32,12 +39,17 @@ def _ensure_engine() -> None:
             ) from e
 
 
-@router.on_event("startup")
-def _startup() -> None:
+def start_engine_quietly() -> None:
+    """Called from the app lifespan. The server is allowed to come up without
+    an engine; individual endpoints then answer 503 with setup instructions."""
     try:
         _ensure_engine()
     except HTTPException:
-        pass  # allow the server to come up even without the engine; endpoints will 503
+        pass
+
+
+def shutdown_engine() -> None:
+    _engine.stop()
 
 
 @router.get("/health")
@@ -77,21 +89,21 @@ def engine_move() -> dict:
 
 
 @router.post("/game/undo", response_model=PositionResponse)
-def undo_move() -> dict:
-    """悔棋：回退一步。"""
+def undo_move(req: StepRequest | None = None) -> dict:
+    """悔棋：回退 plies 步（默认一步）。"""
     _ensure_engine()
     try:
-        return _session.undo()
+        return _session.undo((req or StepRequest()).plies)
     except IllegalMoveError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.post("/game/redo", response_model=PositionResponse)
-def redo_move() -> dict:
-    """重做：恢复被悔掉的一步。"""
+def redo_move(req: StepRequest | None = None) -> dict:
+    """重做：恢复被悔掉的 plies 步（默认一步）。"""
     _ensure_engine()
     try:
-        return _session.redo()
+        return _session.redo((req or StepRequest()).plies)
     except IllegalMoveError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 

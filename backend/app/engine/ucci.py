@@ -36,7 +36,10 @@ class UCCIEngine:
         self.path = path
         self.timeout = timeout
         self._proc: subprocess.Popen | None = None
-        self._lock = threading.Lock()
+        # Re-entrant so a locked helper can be called from an already-locked
+        # section (analyze -> _set_multipv_locked) without deadlocking.
+        self._lock = threading.RLock()
+        self._multipv: int | None = None
 
     def start(self) -> None:
         try:
@@ -53,6 +56,7 @@ class UCCIEngine:
             )
         except (FileNotFoundError, PermissionError, OSError) as e:
             raise EngineNotAvailable(f"cannot start engine at {self.path}: {e}") from e
+        self._multipv = None  # fresh process is back to the engine's default
         self._send("uci")
         self._read_until(lambda l: l.strip() == "uciok")
         self._send("isready")
@@ -90,11 +94,18 @@ class UCCIEngine:
             if predicate(line):
                 return line
 
+    def _set_multipv_locked(self, n: int) -> None:
+        """Caller must already hold self._lock."""
+        if n == self._multipv:
+            return
+        self._send(f"setoption name MultiPV value {n}")
+        self._send("isready")
+        self._read_until(lambda l: l.strip() == "readyok")
+        self._multipv = n
+
     def set_multipv(self, n: int) -> None:
         with self._lock:
-            self._send(f"setoption name MultiPV value {n}")
-            self._send("isready")
-            self._read_until(lambda l: l.strip() == "readyok")
+            self._set_multipv_locked(n)
 
     def new_game(self) -> None:
         with self._lock:
@@ -110,9 +121,14 @@ class UCCIEngine:
         movetime_ms: int | None = None,
         multipv: int = 3,
     ) -> list[PvLine]:
-        """Run a search and return PV lines sorted by multipv index (1 = best)."""
-        self.set_multipv(multipv)
+        """Run a search and return PV lines sorted by multipv index (1 = best).
+
+        The whole exchange is held under one lock: setting MultiPV, sending the
+        position and reading back to `bestmove` must not interleave with another
+        thread's search on a single shared engine process.
+        """
         with self._lock:
+            self._set_multipv_locked(multipv)
             pos_cmd = f"position fen {fen}"
             if moves:
                 pos_cmd += " moves " + " ".join(moves)

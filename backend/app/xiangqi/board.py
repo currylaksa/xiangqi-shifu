@@ -53,6 +53,8 @@ class UndoInfo:
     move: Move
     captured: str | None
     prev_side: str
+    prev_halfmove_clock: int = 0
+    prev_fullmove_number: int = 1
 
 
 @dataclass
@@ -60,6 +62,11 @@ class Board:
     grid: list[list[str | None]] = field(default_factory=lambda: [[None] * 9 for _ in range(10)])
     side_to_move: str = RED
     history: list[UndoInfo] = field(default_factory=list)
+    # Plies since the last capture, and the 1-based move number (incremented
+    # after each black move). Real values matter because they are handed to the
+    # engine in the FEN.
+    halfmove_clock: int = 0
+    fullmove_number: int = 1
 
     @classmethod
     def from_fen(cls, fen: str = START_FEN) -> "Board":
@@ -79,6 +86,16 @@ class Board:
             if c != 9:
                 raise ValueError(f"invalid FEN rank length: {row_str}")
         board.side_to_move = RED if len(parts) < 2 or parts[1] == "w" else BLACK
+        if len(parts) >= 5:
+            try:
+                board.halfmove_clock = int(parts[4])
+            except ValueError:
+                board.halfmove_clock = 0
+        if len(parts) >= 6:
+            try:
+                board.fullmove_number = int(parts[5])
+            except ValueError:
+                board.fullmove_number = 1
         return board
 
     def to_fen(self) -> str:
@@ -100,13 +117,21 @@ class Board:
             rows.append(row_str)
         board_part = "/".join(rows)
         side = "w" if self.side_to_move == RED else "b"
-        return f"{board_part} {side} - - 0 1"
+        return f"{board_part} {side} - - {self.halfmove_clock} {self.fullmove_number}"
+
+    def position_key(self) -> str:
+        """Identity of a position for repetition purposes: placement plus side
+        to move. Move counters are deliberately excluded — a position repeats
+        regardless of how many moves it took to get back to it."""
+        return self.to_fen().rsplit(" ", 2)[0]
 
     def clone(self) -> "Board":
         b = Board()
         b.grid = [row[:] for row in self.grid]
         b.side_to_move = self.side_to_move
         b.history = list(self.history)
+        b.halfmove_clock = self.halfmove_clock
+        b.fullmove_number = self.fullmove_number
         return b
 
     def piece_at(self, sq: tuple[int, int]) -> str | None:
@@ -131,9 +156,18 @@ class Board:
         fr, fc = move.from_sq
         tr, tc = move.to_sq
         captured = self.grid[tr][tc]
-        undo = UndoInfo(move=move, captured=captured, prev_side=self.side_to_move)
+        undo = UndoInfo(
+            move=move,
+            captured=captured,
+            prev_side=self.side_to_move,
+            prev_halfmove_clock=self.halfmove_clock,
+            prev_fullmove_number=self.fullmove_number,
+        )
         self.grid[tr][tc] = self.grid[fr][fc]
         self.grid[fr][fc] = None
+        self.halfmove_clock = 0 if captured is not None else self.halfmove_clock + 1
+        if self.side_to_move == BLACK:
+            self.fullmove_number += 1
         self.side_to_move = other_side(self.side_to_move)
         self.history.append(undo)
         return undo
@@ -145,6 +179,8 @@ class Board:
         self.grid[fr][fc] = self.grid[tr][tc]
         self.grid[tr][tc] = undo.captured
         self.side_to_move = undo.prev_side
+        self.halfmove_clock = undo.prev_halfmove_clock
+        self.fullmove_number = undo.prev_fullmove_number
 
     def generals_facing(self) -> bool:
         """True if the two generals are on the same file with nothing between them
