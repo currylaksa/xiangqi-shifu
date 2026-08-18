@@ -13,7 +13,7 @@ how to say them. Two principles:
 from __future__ import annotations
 
 from ..xiangqi.board import Board, Move, other_side, piece_color
-from ..xiangqi.movegen import is_in_check
+from ..xiangqi.movegen import is_in_check, piece_pseudo_moves
 from ..xiangqi.notation import move_to_chinese, numeral, file_number
 from .classify import Classification
 from .openings import find_opening
@@ -84,9 +84,32 @@ def _gains_for(board: Board, mover: str) -> list[TacticTag]:
     return [t for t in all_tactics_for_side(board, mover) if t.side == mover]
 
 
+# Opening squares of the pieces that matter for development (车/马/炮). A move
+# off one of these is 出动大子 — the single most common merit of a quiet opening
+# move, and previously the case that produced no explanation at all.
+_START_SQUARES: dict[str, dict[str, set[tuple[int, int]]]] = {
+    "w": {"R": {(9, 0), (9, 8)}, "N": {(9, 1), (9, 7)}, "C": {(7, 1), (7, 7)}},
+    "b": {"R": {(0, 0), (0, 8)}, "N": {(0, 1), (0, 7)}, "C": {(2, 1), (2, 7)}},
+}
+
+
+def _chariot_mobility(board: Board, side: str) -> int:
+    """Total squares this side's chariots can reach — the usual proxy for 车路
+    being open. A quiet move that raises it has 活通车路."""
+    total = 0
+    for r in range(10):
+        for c in range(9):
+            p = board.grid[r][c]
+            if p is not None and piece_color(p) == side and p.upper() == "R":
+                total += len(piece_pseudo_moves(board, (r, c)))
+    return total
+
+
 def _move_facts(board_before: Board, move: Move) -> dict:
     """Concrete, checkable things a move does."""
-    mover = piece_color(board_before.piece_at(move.from_sq))
+    piece = board_before.piece_at(move.from_sq)
+    mover = piece_color(piece)
+    kind = piece.upper()
     captured = board_before.piece_at(move.to_sq)
     after = board_before.clone()
     after.apply_move(move)
@@ -96,19 +119,44 @@ def _move_facts(board_before: Board, move: Move) -> dict:
     before_gains = {_tag_key(t) for t in _gains_for(board_before, mover)}
     after_gains = _gains_for(after, mover)
 
+    starts = _START_SQUARES[mover].get(kind, set())
+    if kind == "P":
+        crossed_river = (
+            move.from_sq[0] >= 5 and move.to_sq[0] <= 4 if mover == "w"
+            else move.from_sq[0] <= 4 and move.to_sq[0] >= 5
+        )
+    else:
+        crossed_river = False
+
     return {
         "board_after": after,
+        "piece": piece,
+        "kind": kind,
         "captured": captured,
         "gives_check": is_in_check(after, other_side(mover)),
         "new_problems": [t for t in after_problems if _tag_key(t) not in before_problems],
         "all_problems": after_problems,
         "resolved_problems": before_problems - {_tag_key(t) for t in after_problems},
         "new_gains": [t for t in after_gains if _tag_key(t) not in before_gains],
+        # Positional facts — what a quiet move accomplishes.
+        "develops": move.from_sq in starts and move.to_sq not in starts,
+        "crossed_river": crossed_river,
+        "to_centre_file": move.to_sq[1] == 4,
+        "piece_mobility_gain": (
+            len(piece_pseudo_moves(after, move.to_sq))
+            - len(piece_pseudo_moves(board_before, move.from_sq))
+        ),
+        "chariot_mobility_gain": _chariot_mobility(after, mover) - _chariot_mobility(board_before, mover),
     }
 
 
 def _build_merit(board_before: Board, move: Move, facts: dict, opening: dict) -> str | None:
-    """A short sentence on what a good move actually achieved."""
+    """A short sentence on what a good move actually achieved.
+
+    Tactical gains come first because they matter most, but most good moves —
+    especially in the opening — are quiet. Those get a positional reason rather
+    than silence, since 「这正是引擎的首选」 with no reason teaches nothing.
+    """
     parts = []
     if facts["gives_check"]:
         parts.append("这步将军")
@@ -124,8 +172,25 @@ def _build_merit(board_before: Board, move: Move, facts: dict, opening: dict) ->
         elif tag.kind in ("hanging", "cannon_threat"):
             targets = tag.target_sqs or [tag.piece_sq]
             parts.append(f"建立了对{describe_piece(facts['board_after'], targets[0])}的威胁")
+
     if not parts:
-        return None
+        # Quiet move: say what it does positionally. Each of these is a fact
+        # checked against the board, not a generic platitude.
+        if facts["kind"] == "C" and facts["to_centre_file"]:
+            parts.append("把炮架到中路，正对对方中卒，是中炮体系的核心一着")
+        elif facts["develops"]:
+            parts.append(f"把{piece_name(facts['piece'])}从原位出动，加快大子的开发")
+        elif facts["crossed_river"]:
+            parts.append("兵过河，威力大增，可以横向活动")
+        elif facts["chariot_mobility_gain"] >= 3:
+            parts.append("活通了车路，让车的出路更顺畅")
+        elif facts["piece_mobility_gain"] >= 3:
+            parts.append(f"让这只{piece_name(facts['piece'])}的活动空间明显变大")
+        elif opening.get("in_book") and opening.get("name"):
+            parts.append(f"稳稳走在「{opening['name']}」的主流路线上")
+        else:
+            parts.append("是一步稳健的调整，没有立即的战术收获，价值在于改善子力位置")
+
     return "，".join(parts) + "。"
 
 
