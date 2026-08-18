@@ -24,7 +24,7 @@ export function MoveList({ moves, currentPly, onSelect }: MoveListProps) {
         <div
           key={m.ply}
           onClick={() => onSelect(m.ply)}
-          title={m.applied ? undefined : "点击可重做到这一步（跳转历史）"}
+          title="点击查看这一步的局面和讲解"
           style={{
             display: "flex",
             alignItems: "center",

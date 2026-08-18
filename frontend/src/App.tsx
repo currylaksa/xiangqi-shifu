@@ -15,7 +15,6 @@ function otherSide(s: Side): Side {
 const START_FEN = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
 
 export default function App() {
-  const [fen, setFen] = useState(START_FEN);
   const [sideToMove, setSideToMove] = useState<Side>("w");
   const [gameStatus, setGameStatus] = useState<"ongoing" | "checkmate" | "stalemate">("ongoing");
   const [winner, setWinner] = useState<Side | null>(null);
@@ -27,6 +26,14 @@ export default function App() {
   // source of truth, kept in sync via undo/redo/goto.
   const [history, setHistory] = useState<MoveResultResponse[]>([]);
   const [pointer, setPointer] = useState(0);
+  // `viewPly` is purely local: which ply's position/explanation is currently
+  // displayed. It defaults to following `pointer` (the live position), but
+  // clicking an entry in the move list or eval graph moves it independently,
+  // without touching the backend — so browsing history never mutates the
+  // live game and can't trigger the engine's auto-move effect. Any action
+  // that changes the live position (a move, undo, redo, new game) snaps it
+  // back to follow the live pointer.
+  const [viewPly, setViewPly] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [controlledBy, setControlledBy] = useState<Record<Side, "human" | "engine">>({
     w: "human",
@@ -54,9 +61,10 @@ export default function App() {
     setError(null);
     try {
       const pos = await api.newGame();
-      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      applyPosition(pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
       setHistory([]);
       setPointer(0);
+      setViewPly(0);
       setEngineReady(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -67,13 +75,11 @@ export default function App() {
   }
 
   function applyPosition(
-    newFen: string,
     newSide: Side,
     status: "ongoing" | "checkmate" | "stalemate",
     newWinner: Side | null,
     check: boolean,
   ) {
-    setFen(newFen);
     setSideToMove(newSide);
     setGameStatus(status);
     setWinner(newWinner);
@@ -82,27 +88,19 @@ export default function App() {
 
   function recordResult(result: MoveResultResponse) {
     // A genuinely new move discards any undone continuation, mirroring the backend.
-    applyPosition(result.fen, result.side_to_move, result.game_status, result.winner, result.in_check);
+    applyPosition(result.side_to_move, result.game_status, result.winner, result.in_check);
     setHistory((h) => {
       const next = [...h.slice(0, pointer), result];
       setPointer(next.length);
+      setViewPly(next.length);
       return next;
     });
   }
 
-  async function navigateTo(ply: number) {
-    if (busy || ply === pointer) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const pos = await api.goto(ply);
-      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
-      setPointer(pos.move_history.length);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+  /** Pure local view navigation — does NOT touch the backend or the live game,
+   * so browsing history can never trigger the engine's auto-move effect. */
+  function navigateTo(ply: number) {
+    setViewPly(ply);
   }
 
   async function handleUndo() {
@@ -111,8 +109,9 @@ export default function App() {
     setError(null);
     try {
       const pos = await api.undo();
-      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      applyPosition(pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
       setPointer(pos.move_history.length);
+      setViewPly(pos.move_history.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -126,8 +125,9 @@ export default function App() {
     setError(null);
     try {
       const pos = await api.redo();
-      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      applyPosition(pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
       setPointer(pos.move_history.length);
+      setViewPly(pos.move_history.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -173,8 +173,13 @@ export default function App() {
     applied: i < pointer,
   }));
 
-  // The move that produced the currently-displayed (live) position.
-  const current = pointer > 0 ? history[pointer - 1] : null;
+  // The move that produced the currently-*viewed* position (independent of the
+  // live backend pointer — this is what makes browsing history not disturb the
+  // live game or trigger the engine's auto-move effect).
+  const current = viewPly > 0 ? history[viewPly - 1] : null;
+  const isViewingLive = viewPly === pointer;
+
+  const displayFen = current ? current.fen : START_FEN;
 
   const lastMove = current ? { from: current.move_uci.slice(0, 2), to: current.move_uci.slice(2) } : null;
   const suggestedMove =
@@ -184,7 +189,9 @@ export default function App() {
 
   const evalPoints = history.map((r) => ({ evalCp: r.eval_cp, color: r.color }));
 
-  const humanCanMove = controlledBy[sideToMove] === "human" && gameStatus === "ongoing";
+  // Only the live position can actually be played from — browsing history is
+  // view-only. Click back to the latest move (or press 重做/悔棋) to resume play.
+  const humanCanMove = isViewingLive && controlledBy[sideToMove] === "human" && gameStatus === "ongoing";
   const canUndo = pointer > 0;
   const canRedo = pointer < history.length;
   const canTryBest = gameStatus === "ongoing" && engineReady;
@@ -211,7 +218,7 @@ export default function App() {
         <EvalBar evalCp={current?.eval_cp ?? 0} height={562} />
 
         <Board
-          fen={fen}
+          fen={displayFen}
           flipped={flipped}
           lastMove={lastMove}
           suggestedMove={suggestedMove}
@@ -247,16 +254,27 @@ export default function App() {
                 轮到{sideToMove === "w" ? "红方" : "黑方"}{inCheck ? "（将军！）" : ""}
               </div>
             )}
+            {!isViewingLive && (
+              <div style={{ color: "#1a73e8", marginTop: 4 }}>
+                正在查看{viewPly === 0 ? "开局" : `第 ${viewPly} 步`}的历史局面 ·{" "}
+                <span
+                  style={{ textDecoration: "underline", cursor: "pointer" }}
+                  onClick={() => navigateTo(pointer)}
+                >
+                  返回当前对局
+                </span>
+              </div>
+            )}
           </div>
 
-          <MoveList moves={moveEntries} currentPly={pointer > 0 ? pointer : null} onSelect={(ply) => void navigateTo(ply)} />
+          <MoveList moves={moveEntries} currentPly={viewPly > 0 ? viewPly : null} onSelect={navigateTo} />
         </div>
       </div>
 
       <div style={{ display: "flex", gap: 24, marginTop: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
           <h3 style={{ fontSize: 14, marginBottom: 6 }}>评估曲线</h3>
-          <EvalGraph points={evalPoints} selectedIndex={pointer > 0 ? pointer - 1 : null} onSelect={(i) => void navigateTo(i + 1)} />
+          <EvalGraph points={evalPoints} selectedIndex={viewPly > 0 ? viewPly - 1 : null} onSelect={(i) => navigateTo(i + 1)} />
         </div>
         <div style={{ flex: 1, minWidth: 320 }}>
           <ConceptPanel
