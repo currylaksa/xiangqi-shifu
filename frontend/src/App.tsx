@@ -3,7 +3,6 @@ import { CandidatePanel } from "./components/CandidatePanel";
 import { ConceptPanel } from "./components/ConceptPanel";
 import { Controls } from "./components/Controls";
 import { EvalBar } from "./components/EvalBar";
-import { EvalGraph } from "./components/EvalGraph";
 import { GameStatus } from "./components/GameStatus";
 import { MoveList, type MoveEntry } from "./components/MoveList";
 import { useBoardFit } from "./state/useBoardFit";
@@ -33,7 +32,6 @@ export default function App() {
       ? { from: current.best_move_uci.slice(0, 2), to: current.best_move_uci.slice(2) }
       : null;
 
-  const evalPoints = g.moves.map((r) => ({ evalCp: r.eval_cp, color: r.color }));
   const enginePaused = !g.autoPlayArmed && g.controlledBy[g.sideToMove] === "engine";
 
   return (
@@ -104,16 +102,6 @@ export default function App() {
             currentPly={g.viewPly > 0 ? g.viewPly : null}
             onSelect={g.viewPlyAt}
           />
-
-          <div className="card card--graph">
-            <h3 className="card__title">评估曲线</h3>
-            <EvalGraph
-              points={evalPoints}
-              width={210}
-              selectedIndex={g.viewPly > 0 ? g.viewPly - 1 : null}
-              onSelect={(i) => g.viewPlyAt(i + 1)}
-            />
-          </div>
         </div>
       </div>
     </div>

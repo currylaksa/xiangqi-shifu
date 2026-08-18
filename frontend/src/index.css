@@ -44,7 +44,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto minmax(300px, 1.15fr) minmax(232px, 0.85fr);
+  grid-template-columns: auto minmax(296px, 1.15fr) minmax(196px, 0.7fr);
   gap: 16px;
   align-items: stretch;
 }
@@ -78,7 +78,6 @@ body {
   border-radius: 10px;
   padding: 14px;
 }
-.card--graph { flex: none; padding: 10px 12px; }
 .card__title {
   margin: 0 0 10px;
   font-size: 14px;
@@ -131,7 +130,7 @@ body {
 
 /* ---------- move list ---------- */
 /* Takes the leftover height in the side column and scrolls internally, so a
-   long game never pushes the eval graph (or the page) out of view. */
+   long game never grows the page. */
 .movelist {
   flex: 1;
   min-height: 90px;

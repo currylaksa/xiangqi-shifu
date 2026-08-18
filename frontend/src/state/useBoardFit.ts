@@ -3,7 +3,7 @@ import { BOARD_ASPECT, BOARD_HEIGHT } from "../components/Board";
 
 /** Horizontal space the rest of the layout needs beside the board: eval bar,
  * the two side columns at their minimum widths, and the gaps between them. */
-const RESERVED_W = 28 /* eval bar */ + 12 /* eval gap */ + 32 /* column gaps */ + 300 /* 讲解 col */ + 232 /* controls col */;
+const RESERVED_W = 28 /* eval bar */ + 12 /* eval gap */ + 32 /* column gaps */ + 296 /* 讲解 col */ + 196 /* controls col */;
 const RESERVED_H = 96; /* header + page padding */
 const MIN_HEIGHT = 380;
 
