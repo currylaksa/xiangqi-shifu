@@ -12,7 +12,9 @@ Play a move. Get a verdict, an explanation, and the three moves the engine prefe
 [![Tests](https://img.shields.io/badge/tests-141%20passing-3aa15c)](backend/tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![象棋师父 screenshot](docs/screenshot.png)
+![象棋师父 demo](docs/demo.gif)
+
+<sub>炮二平五 → 马８进７ → **炮五进四**? hangs the cannon → `大漏着`, eval crashes to −4.11 → **悔棋** takes it back → **★ 试最佳走法** plays 马二进三 instead.</sub>
 
 </div>
 
@@ -77,6 +79,10 @@ Captures are judged with a real **static exchange evaluation** — x-ray aware, 
 | **这步棋的作用** | What a *good* move achieved — 出动大子, 活通车路, 兵过河, 架中炮 — so 最佳 comes with a reason instead of a shrug |
 | **更好的选择** | Why the engine's pick beats yours, grounded in what it defends or wins |
 | **开局** | Names the opening you're in, and flags leaving theory **once**, on the ply it happens |
+
+![the blunder, in full](docs/screenshot.png)
+
+<sub>The same 炮五进四 blunder at full size — verdict, the hung piece and its attacker, the better move, and all three candidates with their follow-up plans.</sub>
 
 ### 悔棋 that actually works
 
