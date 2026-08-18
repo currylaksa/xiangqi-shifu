@@ -12,6 +12,10 @@ class MoveRequest(BaseModel):
     to_sq: str    # e.g. "e2"
 
 
+class GotoRequest(BaseModel):
+    ply: int  # 0 = starting position
+
+
 class PvLineOut(BaseModel):
     multipv: int
     score_cp: int | None
@@ -57,4 +61,5 @@ class PositionResponse(BaseModel):
     in_check: bool
     winner: str | None
     move_history: list[str]
+    future_moves: list[str]
     lines: list[PvLineOut]

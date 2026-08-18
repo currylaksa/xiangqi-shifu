@@ -23,6 +23,11 @@ in the analysis itself).
 - Either side can be set to "引擎" (engine) instead of "我来走" (you), so you
   can play against Pikafish, have it play both sides, or drive both sides
   yourself while still getting review on every move.
+- **悔棋 / 重做**: undo and redo moves at any time. Click any (dimmed = not
+  currently applied) row in the move list to jump straight to that point in
+  the game. Once you've undone a move, "★ 试最佳走法" plays the engine's
+  suggested best move instead, so you can immediately compare the outcome —
+  playing any new move after undoing simply discards the old continuation.
 
 ## Project layout
 

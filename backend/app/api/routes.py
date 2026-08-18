@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..engine.ucci import EngineNotAvailable, UCCIEngine
 from ..game import GameSession, IllegalMoveError
-from .schemas import MoveRequest, MoveResultResponse, NewGameRequest, PositionResponse
+from .schemas import GotoRequest, MoveRequest, MoveResultResponse, NewGameRequest, PositionResponse
 
 router = APIRouter()
 
@@ -72,5 +72,35 @@ def engine_move() -> dict:
     _ensure_engine()
     try:
         return _session.engine_move()
+    except IllegalMoveError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@router.post("/game/undo", response_model=PositionResponse)
+def undo_move() -> dict:
+    """悔棋：回退一步。"""
+    _ensure_engine()
+    try:
+        return _session.undo()
+    except IllegalMoveError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@router.post("/game/redo", response_model=PositionResponse)
+def redo_move() -> dict:
+    """重做：恢复被悔掉的一步。"""
+    _ensure_engine()
+    try:
+        return _session.redo()
+    except IllegalMoveError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@router.post("/game/goto", response_model=PositionResponse)
+def goto_ply(req: GotoRequest) -> dict:
+    """跳转到走子历史中的第 ply 步（0 = 起始局面）。"""
+    _ensure_engine()
+    try:
+        return _session.goto(req.ply)
     except IllegalMoveError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e

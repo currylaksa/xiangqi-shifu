@@ -23,6 +23,7 @@ export interface PositionResponse {
   in_check: boolean;
   winner: Side | null;
   move_history: string[];
+  future_moves: string[];
   lines: PvLine[];
 }
 

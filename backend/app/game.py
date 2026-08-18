@@ -21,10 +21,14 @@ class GameSession:
         self.engine = engine
         self.board = Board.from_fen()
         self.move_history: list[str] = []
+        # Moves undone from the end of move_history, most-recently-undone last —
+        # a LIFO redo stack. Cleared whenever a genuinely new move is played.
+        self.redo_stack: list[str] = []
 
     def new_game(self, fen: str | None = None) -> None:
         self.board = Board.from_fen(fen) if fen else Board.from_fen()
         self.move_history = []
+        self.redo_stack = []
         if self.engine.is_running():
             self.engine.new_game()
 
@@ -41,8 +45,43 @@ class GameSession:
             "in_check": status["in_check"],
             "winner": status["winner"],
             "move_history": list(self.move_history),
+            "future_moves": list(reversed(self.redo_stack)),
             "lines": [_pv_out(l) for l in lines],
         }
+
+    def _undo_one(self) -> None:
+        if not self.move_history:
+            raise IllegalMoveError("没有可悔的棋步")
+        self.board.undo_move()
+        self.redo_stack.append(self.move_history.pop())
+
+    def _redo_one(self) -> None:
+        if not self.redo_stack:
+            raise IllegalMoveError("没有可重做的棋步")
+        uci = self.redo_stack.pop()
+        self.board.apply_move(Move.from_uci(uci))
+        self.move_history.append(uci)
+
+    def undo(self) -> dict:
+        """悔棋：回退一步。"""
+        self._undo_one()
+        return self.position_payload()
+
+    def redo(self) -> dict:
+        """重做：恢复被悔掉的一步。"""
+        self._redo_one()
+        return self.position_payload()
+
+    def goto(self, ply: int) -> dict:
+        """跳转到走子历史中的第 ply 步（0 = 起始局面）。"""
+        total = len(self.move_history) + len(self.redo_stack)
+        if ply < 0 or ply > total:
+            raise IllegalMoveError(f"无效的步数：{ply}")
+        while len(self.move_history) > ply:
+            self._undo_one()
+        while len(self.move_history) < ply:
+            self._redo_one()
+        return self.position_payload()
 
     def make_move(self, from_sq: str, to_sq: str) -> dict:
         move = Move.from_uci(from_sq + to_sq)
@@ -63,6 +102,8 @@ class GameSession:
         return self._play_move(legal_move, lines_before=lines)
 
     def _play_move(self, legal_move: Move, lines_before: list[PvLine] | None = None) -> dict:
+        # A genuinely new move discards any undone continuation (悔棋 -> 走新的一步 = 之前的分支被放弃).
+        self.redo_stack = []
         lines_before = lines_before if lines_before is not None else self.current_lines()
         best_cp_before = score_to_cp(lines_before[0].score_cp, lines_before[0].score_mate) if lines_before else 0
         best_move_uci = lines_before[0].best_move if lines_before else None

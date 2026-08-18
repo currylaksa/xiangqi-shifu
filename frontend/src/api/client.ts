@@ -30,4 +30,13 @@ export const api = {
   engineMove(): Promise<MoveResultResponse> {
     return request("/game/engine_move", { method: "POST" });
   },
+  undo(): Promise<PositionResponse> {
+    return request("/game/undo", { method: "POST" });
+  },
+  redo(): Promise<PositionResponse> {
+    return request("/game/redo", { method: "POST" });
+  },
+  goto(ply: number): Promise<PositionResponse> {
+    return request("/game/goto", { method: "POST", body: JSON.stringify({ ply }) });
+  },
 };

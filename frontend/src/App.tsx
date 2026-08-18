@@ -21,8 +21,12 @@ export default function App() {
   const [winner, setWinner] = useState<Side | null>(null);
   const [inCheck, setInCheck] = useState(false);
 
+  // `history` is the full cached timeline of moves ever played in this game
+  // (including ones currently undone / not-yet-redone). `pointer` is how many
+  // of them are actually applied to the live board right now — the backend's
+  // source of truth, kept in sync via undo/redo/goto.
   const [history, setHistory] = useState<MoveResultResponse[]>([]);
-  const [selectedPly, setSelectedPly] = useState<number | null>(null);
+  const [pointer, setPointer] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [controlledBy, setControlledBy] = useState<Record<Side, "human" | "engine">>({
     w: "human",
@@ -52,7 +56,7 @@ export default function App() {
       const pos = await api.newGame();
       applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
       setHistory([]);
-      setSelectedPly(null);
+      setPointer(0);
       setEngineReady(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -77,12 +81,58 @@ export default function App() {
   }
 
   function recordResult(result: MoveResultResponse) {
+    // A genuinely new move discards any undone continuation, mirroring the backend.
     applyPosition(result.fen, result.side_to_move, result.game_status, result.winner, result.in_check);
     setHistory((h) => {
-      const next = [...h, result];
-      setSelectedPly(next.length);
+      const next = [...h.slice(0, pointer), result];
+      setPointer(next.length);
       return next;
     });
+  }
+
+  async function navigateTo(ply: number) {
+    if (busy || ply === pointer) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const pos = await api.goto(ply);
+      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      setPointer(pos.move_history.length);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUndo() {
+    if (busy || pointer === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const pos = await api.undo();
+      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      setPointer(pos.move_history.length);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRedo() {
+    if (busy || pointer >= history.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const pos = await api.redo();
+      applyPosition(pos.fen, pos.side_to_move, pos.game_status, pos.winner, pos.in_check);
+      setPointer(pos.move_history.length);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleMove(from: string, to: string) {
@@ -120,20 +170,24 @@ export default function App() {
     label: r.label,
     color: r.color,
     cpLoss: r.cp_loss,
+    applied: i < pointer,
   }));
 
-  const selected = selectedPly !== null ? history[selectedPly - 1] : null;
-  const latest = history.length > 0 ? history[history.length - 1] : null;
+  // The move that produced the currently-displayed (live) position.
+  const current = pointer > 0 ? history[pointer - 1] : null;
 
-  const lastMove = latest ? { from: latest.move_uci.slice(0, 2), to: latest.move_uci.slice(2) } : null;
+  const lastMove = current ? { from: current.move_uci.slice(0, 2), to: current.move_uci.slice(2) } : null;
   const suggestedMove =
-    selected && !selected.played_matches_best && selected.best_move_uci
-      ? { from: selected.best_move_uci.slice(0, 2), to: selected.best_move_uci.slice(2) }
+    current && !current.played_matches_best && current.best_move_uci
+      ? { from: current.best_move_uci.slice(0, 2), to: current.best_move_uci.slice(2) }
       : null;
 
   const evalPoints = history.map((r) => ({ evalCp: r.eval_cp, color: r.color }));
 
   const humanCanMove = controlledBy[sideToMove] === "human" && gameStatus === "ongoing";
+  const canUndo = pointer > 0;
+  const canRedo = pointer < history.length;
+  const canTryBest = gameStatus === "ongoing" && engineReady;
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", padding: 20, maxWidth: 1100, margin: "0 auto" }}>
@@ -154,7 +208,7 @@ export default function App() {
       )}
 
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <EvalBar evalCp={latest?.eval_cp ?? 0} height={562} />
+        <EvalBar evalCp={current?.eval_cp ?? 0} height={562} />
 
         <Board
           fen={fen}
@@ -172,6 +226,12 @@ export default function App() {
             onNewGame={() => void startNewGame()}
             onFlip={() => setFlipped((f) => !f)}
             onLetEngineMove={() => void handleEngineMove()}
+            onUndo={() => void handleUndo()}
+            onRedo={() => void handleRedo()}
+            onTryBest={() => void handleEngineMove()}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            canTryBest={canTryBest}
             sideToMove={sideToMove}
             busy={busy}
           />
@@ -189,21 +249,21 @@ export default function App() {
             )}
           </div>
 
-          <MoveList moves={moveEntries} selectedPly={selectedPly} onSelect={setSelectedPly} />
+          <MoveList moves={moveEntries} currentPly={pointer > 0 ? pointer : null} onSelect={(ply) => void navigateTo(ply)} />
         </div>
       </div>
 
       <div style={{ display: "flex", gap: 24, marginTop: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
           <h3 style={{ fontSize: 14, marginBottom: 6 }}>评估曲线</h3>
-          <EvalGraph points={evalPoints} selectedIndex={selectedPly !== null ? selectedPly - 1 : null} onSelect={(i) => setSelectedPly(i + 1)} />
+          <EvalGraph points={evalPoints} selectedIndex={pointer > 0 ? pointer - 1 : null} onSelect={(i) => void navigateTo(i + 1)} />
         </div>
         <div style={{ flex: 1, minWidth: 320 }}>
           <ConceptPanel
-            label={selected?.label ?? null}
-            color={selected?.color ?? null}
-            explanation={selected?.explanation ?? null}
-            openingName={selected?.opening_name ?? null}
+            label={current?.label ?? null}
+            color={current?.color ?? null}
+            explanation={current?.explanation ?? null}
+            openingName={current?.opening_name ?? null}
           />
         </div>
       </div>
