@@ -18,27 +18,58 @@ body {
   background: var(--bg);
 }
 
+/* The whole app is one non-scrolling screen: the page itself never scrolls,
+   the board shrinks to fit (see useBoardFit), and any panel that overflows
+   scrolls inside its own box so 讲解 is always visible without scrolling. */
 .app {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 20px 24px 48px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px 14px;
+  gap: 10px;
+  overflow: hidden;
 }
 
-.app__title { font-size: 22px; margin: 0 0 2px; }
-.app__subtitle { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+.app__header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.app__title { font-size: 19px; margin: 0; }
+.app__subtitle { color: var(--muted); font-size: 12.5px; margin: 0; }
 
 .layout {
-  display: flex;
-  gap: 22px;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(300px, 1.15fr) minmax(232px, 0.85fr);
+  gap: 16px;
+  align-items: stretch;
 }
 
-.layout__board { display: flex; gap: 14px; align-items: flex-start; }
-.layout__side { display: flex; flex-direction: column; gap: 14px; width: 296px; }
-.layout__wide { display: flex; gap: 22px; margin-top: 20px; align-items: flex-start; flex-wrap: wrap; }
-.layout__concept { flex: 1.7 1 380px; }
-.layout__candidates { flex: 1 1 320px; }
+.layout__board { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+
+/* 讲解 + 候选着法 — the coaching column, beside the board rather than below it. */
+.layout__teach { min-width: 0; min-height: 0; display: flex; }
+.layout__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.layout__side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
 
 /* ---------- cards ---------- */
 .card {
@@ -47,6 +78,7 @@ body {
   border-radius: 10px;
   padding: 14px;
 }
+.card--graph { flex: none; padding: 10px 12px; }
 .card__title {
   margin: 0 0 10px;
   font-size: 14px;
@@ -54,6 +86,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* ---------- banners ---------- */
@@ -97,7 +130,16 @@ body {
 .status__paused { color: #b06f00; margin-top: 4px; }
 
 /* ---------- move list ---------- */
-.movelist { max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+/* Takes the leftover height in the side column and scrolls internally, so a
+   long game never pushes the eval graph (or the page) out of view. */
+.movelist {
+  flex: 1;
+  min-height: 90px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
 .movelist__empty { padding: 14px; color: var(--muted); font-size: 13px; }
 .movelist__row {
   display: flex;
@@ -148,6 +190,10 @@ body {
 .cand__pv-label { color: #aaa; margin-right: 4px; }
 
 /* ---------- concept panel ---------- */
+.concept__head { margin-bottom: 6px; }
+/* 记谱法 names must never break mid-word (马八 / 进七). */
+.concept__move { font-size: 15px; font-weight: 600; letter-spacing: 0.5px; white-space: nowrap; }
+.concept__tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .concept__text { margin: 0; font-size: 14px; line-height: 1.8; }
 .concept__block { margin-top: 10px; padding: 9px 11px; border-radius: 7px; font-size: 13px; line-height: 1.7; }
 .concept__block--better { background: #fff6e8; border: 1px solid #ffdfae; }
@@ -155,5 +201,5 @@ body {
 .concept__block--opening { background: #f5f2fb; border: 1px solid #ddd5f0; }
 .concept__block-title { font-weight: 600; margin-bottom: 3px; }
 .concept__placeholder { color: var(--muted); font-size: 13px; }
-.tag-opening { color: var(--muted); font-size: 12px; font-weight: 400; }
-.tag-left-book { background: #fff0e0; color: #a5601a; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 400; }
+.tag-opening { color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.tag-left-book { background: #fff0e0; color: #a5601a; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 400; white-space: nowrap; }

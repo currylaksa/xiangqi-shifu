@@ -1,4 +1,4 @@
-import { BOARD_HEIGHT, Board } from "./components/Board";
+import { Board } from "./components/Board";
 import { CandidatePanel } from "./components/CandidatePanel";
 import { ConceptPanel } from "./components/ConceptPanel";
 import { Controls } from "./components/Controls";
@@ -6,10 +6,12 @@ import { EvalBar } from "./components/EvalBar";
 import { EvalGraph } from "./components/EvalGraph";
 import { GameStatus } from "./components/GameStatus";
 import { MoveList, type MoveEntry } from "./components/MoveList";
+import { useBoardFit } from "./state/useBoardFit";
 import { useGame } from "./state/useGame";
 
 export default function App() {
   const g = useGame();
+  const boardHeight = useBoardFit();
 
   const moveEntries: MoveEntry[] = g.moves.map((r, i) => ({
     ply: i + 1,
@@ -36,8 +38,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <h1 className="app__title">象棋教练 · Xiangqi Move Coach</h1>
-      <p className="app__subtitle">走一步棋，引擎会告诉你这步棋好不好、以及更好的选择。</p>
+      <header className="app__header">
+        <h1 className="app__title">象棋教练 · Xiangqi Move Coach</h1>
+        <p className="app__subtitle">走一步棋，引擎会告诉你这步棋好不好、以及更好的选择。</p>
+      </header>
 
       {!g.engineReady && (
         <div className="banner banner--error">
@@ -48,7 +52,7 @@ export default function App() {
 
       <div className="layout">
         <div className="layout__board">
-          <EvalBar evalCp={current?.eval_cp ?? 0} height={BOARD_HEIGHT} />
+          <EvalBar evalCp={current?.eval_cp ?? 0} height={boardHeight} />
           <Board
             fen={g.displayFen}
             flipped={g.flipped}
@@ -56,7 +60,15 @@ export default function App() {
             suggestedMove={suggestedMove}
             onMove={g.playMove}
             disabled={!g.humanCanMove || g.busy}
+            height={boardHeight}
           />
+        </div>
+
+        <div className="layout__teach">
+          <div className="layout__scroll">
+            <ConceptPanel move={current} />
+            <CandidatePanel candidates={current?.candidates ?? []} />
+          </div>
         </div>
 
         <div className="layout__side">
@@ -93,24 +105,15 @@ export default function App() {
             onSelect={g.viewPlyAt}
           />
 
-          <div className="card">
+          <div className="card card--graph">
             <h3 className="card__title">评估曲线</h3>
             <EvalGraph
               points={evalPoints}
-              width={264}
+              width={210}
               selectedIndex={g.viewPly > 0 ? g.viewPly - 1 : null}
               onSelect={(i) => g.viewPlyAt(i + 1)}
             />
           </div>
-        </div>
-      </div>
-
-      <div className="layout__wide">
-        <div className="layout__concept">
-          <ConceptPanel move={current} />
-        </div>
-        <div className="layout__candidates">
-          <CandidatePanel candidates={current?.candidates ?? []} />
         </div>
       </div>
     </div>

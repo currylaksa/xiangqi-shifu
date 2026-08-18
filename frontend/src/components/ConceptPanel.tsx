@@ -28,16 +28,20 @@ export function ConceptPanel({ move }: ConceptPanelProps) {
 
   return (
     <div className="card" style={{ minHeight: 150 }}>
-      <h3 className="card__title">
+      {/* Two rows: the move's identity, then its opening context. Cramming all
+          six items onto one line wraps 马八进七 mid-word in a narrow column. */}
+      <h3 className="card__title concept__head">
         讲解
         <span className="badge" style={{ background: move.color }}>{move.label}</span>
-        <span className="cand__move" style={{ fontSize: 14 }}>
-          {move.move_chinese ?? move.move_uci}
-        </span>
+        <span className="concept__move">{move.move_chinese ?? move.move_uci}</span>
         <span className="cand__uci">{move.move_uci}</span>
-        {move.opening_name && <span className="tag-opening">开局：{move.opening_name}</span>}
-        {move.left_book_now && <span className="tag-left-book">已离开理论</span>}
       </h3>
+      {(move.opening_name || move.left_book_now) && (
+        <div className="concept__tags">
+          {move.opening_name && <span className="tag-opening">开局：{move.opening_name}</span>}
+          {move.left_book_now && <span className="tag-left-book">已离开理论</span>}
+        </div>
+      )}
 
       <p className="concept__text">{summaryOf(move)}</p>
 

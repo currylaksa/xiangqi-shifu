@@ -19,6 +19,8 @@ const GRID_H = (ROWS - 1) * CELL;
 const WIDTH = PAD * 2 + MARGIN * 2 + GRID_W;
 export const BOARD_HEIGHT = PAD * 2 + MARGIN * 2 + GRID_H;
 const HEIGHT = BOARD_HEIGHT;
+/** Intrinsic aspect ratio, so callers can fit the board to a viewport. */
+export const BOARD_ASPECT = WIDTH / HEIGHT;
 
 interface BoardProps {
   fen: string;
@@ -27,6 +29,8 @@ interface BoardProps {
   suggestedMove?: { from: string; to: string } | null;
   onMove: (from: string, to: string) => void;
   disabled?: boolean;
+  /** Rendered height in px. The viewBox is fixed, so this just scales the SVG. */
+  height?: number;
 }
 
 function pointToPixel(row: number, col: number, flipped: boolean) {
@@ -35,7 +39,7 @@ function pointToPixel(row: number, col: number, flipped: boolean) {
   return { x: PAD + MARGIN + c * CELL, y: PAD + MARGIN + r * CELL };
 }
 
-export function Board({ fen, flipped, lastMove, suggestedMove, onMove, disabled }: BoardProps) {
+export function Board({ fen, flipped, lastMove, suggestedMove, onMove, disabled, height }: BoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const grid: Grid = parseFen(fen);
 
@@ -205,10 +209,10 @@ export function Board({ fen, flipped, lastMove, suggestedMove, onMove, disabled 
 
   return (
     <svg
-      width={WIDTH}
-      height={HEIGHT}
+      width={height ? height * BOARD_ASPECT : WIDTH}
+      height={height ?? HEIGHT}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      style={{ background: "#efe3c8", borderRadius: 10, border: "1px solid #d8c9a6" }}
+      style={{ background: "#efe3c8", borderRadius: 10, border: "1px solid #d8c9a6", display: "block" }}
     >
       <style>{`
         .coord { font-size: 12px; fill: #9a8a6c; font-family: ui-monospace, monospace; user-select: none; }
